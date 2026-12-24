@@ -10,6 +10,7 @@ templates/AGENTS.md         Project settings and link to the shared rules
 templates/PROJECT_SPEC.md   Product requirements template
 templates/WORK_PLAN.md      Increment and verification template
 github_bot/                 Bot-only CLI, documentation, and tests
+formatting/c-cpp/           Shared clang-format preset for C and C++
 ```
 
 ## New project
@@ -121,6 +122,60 @@ that limitation rather than bypassing it. Never merge automatically.
 
 Every PR briefly states its increment number/name, what changed and why,
 checkboxes advanced/completed, dependencies, and validation results.
+
+## C and C++ formatting
+
+With `.agent-workflow` initialized at a revision containing the
+[C/C++ preset](formatting/c-cpp/.clang-format), create a relative symlink from the
+project root and commit it with the project. Review any existing root
+`.clang-format` before replacing it.
+
+```sh
+ln -s .agent-workflow/formatting/c-cpp/.clang-format .clang-format
+clang-format --style=file -i src/example.cc
+```
+
+The LLVM-based preset supports `clang-format` 15.0.7. It uses four-space
+indentation, right-aligned pointers and references (`char *name`, `const T &value`),
+and next-line opening braces for functions, types, and namespaces. Control
+statements keep their opening brace on the same line. The preset preserves include
+order and grouping, avoids reflowing comments, and has no default column limit
+(`ColumnLimit: 0`), which preserves existing line breaks where the other rules
+allow them.
+
+For a subdirectory override, put this in `tools/.clang-format`. Files under
+`tools/` use the inherited rules with an 88-column limit.
+
+```yaml
+BasedOnStyle: InheritParentConfig
+ColumnLimit: 88
+```
+
+For a project-wide override, pass the inline style to each formatting invocation
+in the project's scripts or CI. It uses the config found for each input file and
+sets the limit to 100 columns for every file passed to the command.
+
+```sh
+clang-format --style='{BasedOnStyle: InheritParentConfig, ColumnLimit: 100}' \
+  -i src/example.cc tools/example.c
+```
+
+### Chromium-Gost reference
+
+The browser updater examples (`update_controller.cc`, `update_controller.h`,
+`update_service_windows.cc`) are C++ and predominantly use next-line braces for
+functions. `RunHelperAsSystem` in `update_service_windows.cc` is a same-line
+exception. The helper updater examples (`args_unix.c`, `args_windows.c`,
+`main_mac.c`, `args_unittest.cc`) are mostly C, with C++ tests. The browser code
+uses checkout-relative paths for its own headers. The helper C files use local
+header names and put `<windows.h>` before `<sddl.h>` in `args_windows.c`.
+
+Both directories inherit Chromium's root config. Its effective settings use
+two spaces, an 80-column limit, left-aligned pointers, attached braces, and
+include regrouping with Chromium-specific header priorities. The preset follows
+the shared layout observed in the source files and retains `Standard: Latest`
+and `InsertBraces: true` from the inherited config. Chromium's
+`InsertNewlineAtEOF` setting requires a newer formatter.
 
 ## Maintain this repository
 
